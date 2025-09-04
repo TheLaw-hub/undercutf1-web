@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+  undercutf1-web:
+    build:
+      context: ./webterm
+    image: undercutf1-web:latest
+    container_name: undercutf1-web
+    restart: unless-stopped
+
+    # --- UndercutF1 + Swagger ---
+    environment:
+      UNDERCUTF1_APIENABLED: "true"
+      UNDERCUTF1__APIENABLED: "true"
+      UNDERCUTF1__SWAGGERENABLED: "true"
+      UNDERCUTF1_DATADIRECTORY: /data
+      UNDERCUTF1_LOGDIRECTORY: /data/logs
+
+      # --- Auth du terminal web (modifiable via .env) ---
+      TTYD_USER: ${TTYD_USER:-oceane}
+      TTYD_PASS: ${TTYD_PASS:-motdepasseFort}
+
+    volumes:
+      - /opt/undercutf1/data:/data
+
+    # Expose le terminal web + API UndercutF1
+    ports:
+      - "7681:7681"    # ttyd (terminal web)
+      - "61937:61937"  # Control API + Swagger
+      - "61938:61938"  # Data API
+
+    tty: true
+    stdin_open: true
