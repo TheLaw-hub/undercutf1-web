@@ -1,33 +1,26 @@
-version: "3.8"
+FROM justaman62/undercutf1:latest
 
-services:
-  undercutf1-web:
-    build:
-      context: ./webterm
-    image: undercutf1-web:latest
-    container_name: undercutf1-web
-    restart: unless-stopped
+# On installe bash + curl + ca-certificates selon la distro
+# puis on télécharge le binaire statique de ttyd (pas d'apt/apk obligatoire)
+RUN set -eux; \
+    if command -v apk >/dev/null 2>&1; then \
+        apk add --no-cache bash curl ca-certificates; \
+    elif command -v apt-get >/dev/null 2>&1; then \
+        apt-get update && apt-get install -y --no-install-recommends bash curl ca-certificates && \
+        rm -rf /var/lib/apt/lists/*; \
+    else \
+        echo "Unknown base image: neither apk nor apt-get found" >&2; exit 1; \
+    fi; \
+    curl -L -o /usr/local/bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64 && \
+    chmod +x /usr/local/bin/ttyd
 
-    # --- UndercutF1 + Swagger ---
-    environment:
-      UNDERCUTF1_APIENABLED: "true"
-      UNDERCUTF1__APIENABLED: "true"
-      UNDERCUTF1__SWAGGERENABLED: "true"
-      UNDERCUTF1_DATADIRECTORY: /data
-      UNDERCUTF1_LOGDIRECTORY: /data/logs
+VOLUME ["/data"]
 
-      # --- Auth du terminal web (modifiable via .env) ---
-      TTYD_USER: ${TTYD_USER:-oceane}
-      TTYD_PASS: ${TTYD_PASS:-motdepasseFort}
+ENV UNDERCUTF1_APIENABLED=true \
+    UNDERCUTF1__APIENABLED=true \
+    UNDERCUTF1__SWAGGERENABLED=true \
+    UNDERCUTF1_DATADIRECTORY=/data \
+    UNDERCUTF1_LOGDIRECTORY=/data/logs
 
-    volumes:
-      - /opt/undercutf1/data:/data
-
-    # Expose le terminal web + API UndercutF1
-    ports:
-      - "7681:7681"    # ttyd (terminal web)
-      - "61937:61937"  # Control API + Swagger
-      - "61938:61938"  # Data API
-
-    tty: true
-    stdin_open: true
+# Auth terminal web : change user:pass ci-dessous
+CMD ["sh","-lc","ttyd -p 7681 -c ${TTYD_USER:-oceane}:${TTYD_PASS:-motdepasseFort} /bin/bash -lc 'undercutf1'"]
